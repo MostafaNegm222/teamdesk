@@ -1,4 +1,8 @@
 import { PrismaClient } from '@prisma/client';
+import bcrypt from 'bcryptjs';
+
+/** The demo password every seeded account uses. It is in the README on purpose. */
+export const DEMO_PASSWORD = 'teamdesk-demo-2026';
 
 const db = new PrismaClient();
 
@@ -28,11 +32,13 @@ async function main() {
     },
   ];
 
+  const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 10);
+
   for (const person of people) {
     const user = await db.user.upsert({
       where: { email: person.email },
-      update: {},
-      create: { email: person.email, name: person.name },
+      update: { passwordHash },
+      create: { email: person.email, name: person.name, passwordHash },
     });
     for (const tenant of person.tenants) {
       await db.membership.upsert({

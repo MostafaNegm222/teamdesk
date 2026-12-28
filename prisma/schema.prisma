@@ -41,14 +41,39 @@ model Tenant {
 }
 
 model User {
-  id        String   @id @default(cuid())
-  email     String   @unique
-  name      String
-  createdAt DateTime @default(now())
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String @default("")
+  createdAt    DateTime @default(now())
 
   memberships Membership[]
   requested   LeaveRequest[] @relation("requester")
   decided     LeaveRequest[] @relation("decider")
+  sessions    Session[]
+}
+
+/// A server-side session. The cookie only carries the opaque token.
+model Session {
+  id        String   @id
+  userId    String
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+/// One row per sign-in attempt, used to rate-limit by email.
+model LoginAttempt {
+  id        String   @id @default(cuid())
+  email     String
+  ok        Boolean
+  createdAt DateTime @default(now())
+
+  @@index([email, createdAt])
 }
 
 model Membership {
