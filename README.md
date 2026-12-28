@@ -66,10 +66,50 @@ The seed creates two workspaces (Acme Studio, 20 days; Globex Lab, 12 days) and 
 people, including one who belongs to both. Sign-in is a picker, not a password: the app
 sets a signed cookie naming the person.
 
+## Accounts and sign-in
+
+Email and password, stored as a bcrypt hash (never plain text). A successful sign-in
+creates a row in `Session` and sets an `httpOnly`, `SameSite=Lax` cookie holding only an
+opaque token; every protected page reads that cookie, checks the row and its expiry, and
+redirects to `/sign-in` when there is none. Signing out deletes the row, so a stolen
+cookie stops working the moment it is revoked.
+
+Sign-in is rate-limited per email: five failed attempts inside fifteen minutes lock that
+email out until the window passes (`LoginAttempt` rows). The limit is crude by design; it
+does not look at IP addresses.
+
+The seeded demo accounts all use the password **`teamdesk-demo-2026`**:
+
+| Email | Workspace | Role |
+| --- | --- | --- |
+| `ola@acme.test` | Acme Studio | owner |
+| `adam@acme.test` | Acme Studio | admin |
+| `mona@acme.test` | Acme Studio | member |
+| `gina@globex.test` | Globex Lab (and Acme as a member) | owner |
+
+Anyone can create their own account at `/sign-up`; the first workspace is created with
+them as its owner.
+
+## Validation
+
+The request form is validated in the browser before it is sent and again on the server by
+the same function (`src/lib/validation.ts`), so the two cannot drift apart. Each message
+sits under the field it belongs to:
+
+- both dates required, in `YYYY-MM-DD`
+- the first day cannot be in the past
+- the last day cannot be before the first
+- a single request covers at most 30 calendar days
+- the range must contain at least one working day
+- the note is limited to 200 characters
+
+Domain rules that need the database come back as field errors too: an overlap with an
+existing request lands on the first day, an insufficient balance on the last day.
+
 ## Tests
 
 ```bash
-npm test        # 37 tests: 21 rule tests, 16 database tests
+npm test        # 58 tests: rules, validation, auth, and the database paths
 ```
 
 They reset the tables they use, so a seeded demo needs `npm run db:seed` again after a
@@ -77,8 +117,9 @@ test run.
 
 The database tests run against a real Postgres and cover the paths that only a database
 can show: overlap detection, the balance check inside a transaction, cancelling an
-approved request, and tenant isolation (a request in another tenant is not found, and
-cannot be decided even by its owner).
+approved request, tenant isolation (a request in another tenant is not found, and cannot
+be decided even by its owner), session storage and pruning, and the sign-in attempt
+counter behind the rate limit.
 
 ## Schema
 
@@ -113,9 +154,11 @@ What is needed:
 
 ## Limits, stated plainly
 
-- **Sign-in is a demo.** There are no passwords, no sessions table, no revocation; the
-  cookie names a user and is signed. Real use needs an auth provider and a way to
-  invalidate sessions.
+- **Auth is deliberately small.** Passwords and server-side sessions are real, but there
+  is no password reset, no email verification, no 2FA, and the rate limit is per email
+  only, not per IP.
+- **One workspace per new account** at sign-up, with no invitation flow yet, so a new
+  account cannot be added to an existing workspace through the UI.
 - **No email or notifications.** A decision is visible only when someone opens the app.
 - **Working days ignore public holidays**; only weekends are skipped.
 - **Balance is per calendar year**, counted from the request's start date. There is no
