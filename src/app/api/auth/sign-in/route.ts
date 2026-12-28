@@ -32,6 +32,12 @@ export async function POST(request: Request) {
   const ok = user ? await verifyPassword(password, user.passwordHash) : false;
   await recordAttempt(db, email, ok);
 
+  if (user && ok && !user.emailVerifiedAt) {
+    redirect(
+      `/verify?email=${encodeURIComponent(email)}&error=${encodeURIComponent('Confirm your email first - the account is not active until you do.')}`,
+    );
+  }
+
   if (!user || !ok) {
     const left = Math.max(0, MAX_FAILED_ATTEMPTS - failures - 1);
     redirect(back(email, left > 0 ? `Wrong email or password. ${left} attempt(s) left.` : 'Wrong email or password.'));
