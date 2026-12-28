@@ -1,0 +1,88 @@
+// TeamDesk: a small multi-tenant time-off tool.
+// Every row that belongs to a tenant carries tenantId, and every query in
+// src/lib/leave-service.ts is scoped by it.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+enum LeaveType {
+  VACATION
+  SICK
+}
+
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+model Tenant {
+  id              String    @id @default(cuid())
+  name            String
+  slug            String    @unique
+  annualLeaveDays Int       @default(20)
+  createdAt       DateTime  @default(now())
+
+  memberships Membership[]
+  requests    LeaveRequest[]
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String
+  createdAt DateTime @default(now())
+
+  memberships Membership[]
+  requested   LeaveRequest[] @relation("requester")
+  decided     LeaveRequest[] @relation("decider")
+}
+
+model Membership {
+  id       String @id @default(cuid())
+  tenantId String
+  userId   String
+  role     Role   @default(MEMBER)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, userId])
+  @@index([userId])
+}
+
+model LeaveRequest {
+  id          String      @id @default(cuid())
+  tenantId    String
+  userId      String
+  type        LeaveType
+  startDate   DateTime    @db.Date
+  endDate     DateTime    @db.Date
+  workingDays Int
+  reason      String?
+  status      LeaveStatus @default(PENDING)
+  decisionNote String?
+  decidedById String?
+  decidedAt   DateTime?
+  createdAt   DateTime    @default(now())
+
+  tenant    Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user      User   @relation("requester", fields: [userId], references: [id], onDelete: Cascade)
+  decidedBy User?  @relation("decider", fields: [decidedById], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, status])
+  @@index([userId, startDate])
+}
