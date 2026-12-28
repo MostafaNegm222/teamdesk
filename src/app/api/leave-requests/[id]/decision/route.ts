@@ -1,13 +1,14 @@
 import { redirect } from 'next/navigation';
 import { db } from '../../../../../lib/db';
 import { LeaveService } from '../../../../../lib/leave-service';
-import { currentUserId } from '../../../../../lib/session';
+import { getSessionUser } from '../../../../../lib/auth';
 import { RuleError } from '../../../../../domain/leave';
 import type { Decision } from '../../../../../lib/leave-service';
 
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
-  const userId = await currentUserId();
-  if (!userId) redirect('/sign-in');
+  const user = await getSessionUser(db);
+  if (!user) redirect('/sign-in');
+  const userId = user.id;
 
   const { id } = await context.params;
   const form = await request.formData();
