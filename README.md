@@ -90,6 +90,20 @@ The seeded demo accounts all use the password **`teamdesk-demo-2026`**:
 Anyone can create their own account at `/sign-up`; the first workspace is created with
 them as its owner.
 
+### Email confirmation
+
+A new account is inactive until its email is confirmed. Sign-up issues a one-time token
+(only its SHA-256 hash is stored), valid for 60 minutes, and the account cannot sign in
+until the link is opened. The link is single-use: opening it twice says so. A resend button
+issues a fresh token, and asking to resend for an address that does not exist answers the
+same way, so the form cannot be used to discover accounts.
+
+**No mail provider is configured in this deployment**, so the app runs in a documented
+demo mode: the confirmation link is shown on the `/verify` page instead of being emailed,
+and the same link is written to the server log. Setting `EMAIL_TRANSPORT=log` hides it from
+the page. Real delivery needs an SMTP or API key (Resend, Postmark, SES) which this project
+does not have; wiring it in is one function, `emailTransport()` in `src/lib/email.ts`.
+
 ## Validation
 
 The request form is validated in the browser before it is sent and again on the server by
@@ -109,7 +123,7 @@ existing request lands on the first day, an insufficient balance on the last day
 ## Tests
 
 ```bash
-npm test        # 58 tests: rules, validation, auth, and the database paths
+npm test        # 65 tests: rules, validation, auth, confirmation tokens, and the database paths
 ```
 
 They reset the tables they use, so a seeded demo needs `npm run db:seed` again after a
