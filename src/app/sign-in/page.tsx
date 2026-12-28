@@ -1,42 +1,49 @@
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { db } from '../../lib/db';
-import { currentUserId } from '../../lib/session';
+import { getSessionUser } from '../../lib/auth';
 
 export const dynamic = 'force-dynamic';
 
-export default async function SignIn({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
-  if (await currentUserId()) redirect('/');
+export default async function SignIn({
+  searchParams,
+}: {
+  searchParams: Promise<{ email?: string; error?: string }>;
+}) {
+  if (await getSessionUser(db)) redirect('/');
   const params = await searchParams;
-  const people = await db.user.findMany({
-    orderBy: { name: 'asc' },
-    include: { memberships: { include: { tenant: true } } },
-  });
 
   return (
     <main className="page page--narrow">
       <h1>Sign in</h1>
+      <p className="muted">Time off for your team, one workspace at a time.</p>
+
+      {params.error && (
+        <p className="banner banner--error" role="alert">
+          {params.error}
+        </p>
+      )}
+
+      <form action="/api/auth/sign-in" method="post" className="form card">
+        <label htmlFor="email">
+          Email
+          <input id="email" name="email" type="email" autoComplete="email" defaultValue={params.email ?? ''} required />
+        </label>
+        <label htmlFor="password">
+          Password
+          <input id="password" name="password" type="password" autoComplete="current-password" required minLength={8} />
+        </label>
+        <button type="submit">Sign in</button>
+      </form>
+
       <p className="muted">
-        This demo has no passwords. Pick a seeded person; the app sets a signed cookie naming them.
+        No account yet? <Link href="/sign-up">Create one</Link>.
       </p>
-      {params.error && <p className="banner banner--error">{params.error}</p>}
-      <ul className="list">
-        {people.map((person) => (
-          <li key={person.id} className="item">
-            <div>
-              <strong>{person.name}</strong>
-              <span className="muted"> {person.email}</span>
-              <div className="muted small">
-                {person.memberships.map((m) => `${m.tenant.name} (${m.role.toLowerCase()})`).join(' · ') || 'no workspace'}
-              </div>
-            </div>
-            <form action="/api/session" method="post">
-              <input type="hidden" name="userId" value={person.id} />
-              <button type="submit">Sign in</button>
-            </form>
-          </li>
-        ))}
-      </ul>
-      {people.length === 0 && <p className="empty">No people yet. Run the seed script first.</p>}
+      <p className="muted small">
+        Demo accounts, all with the password <code>teamdesk-demo-2026</code>: <code>ola@acme.test</code> (owner),{' '}
+        <code>adam@acme.test</code> (admin), <code>mona@acme.test</code> (member), <code>gina@globex.test</code> (owner of
+        a second workspace).
+      </p>
     </main>
   );
 }
