@@ -169,3 +169,28 @@ button.danger { background: var(--bad); border-color: var(--bad); }
   .actions form { flex-direction: column; align-items: stretch; }
   .reject input { width: 100%; }
 }
+
+.confirm {
+  border: 1px solid #f0d7a8;
+  background: #fffaf0;
+  border-radius: 10px;
+  padding: 14px 16px;
+  margin: 16px 0 0;
+}
+.confirm h2 { margin: 0 0 6px; font-size: 17px; }
+.confirm__what { margin: 0 0 4px; font-weight: 600; }
+.confirm .actions { margin-top: 12px; }
+.linkbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line, #d8dde3);
+  border-radius: 8px;
+  padding: 7px 12px;
+  font-size: 14px;
+  color: var(--accent);
+  background: transparent;
+  text-decoration: none;
+}
+.linkbtn:hover { background: rgba(0, 0, 0, 0.04); }
+.request__action .linkbtn { width: 100%; }

@@ -11,7 +11,7 @@ const iso = (value: Date) => value.toISOString().slice(0, 10);
 export default async function Home({
   searchParams,
 }: {
-  searchParams: Promise<{ tenant?: string; error?: string; notice?: string }>;
+  searchParams: Promise<{ tenant?: string; error?: string; notice?: string; cancel?: string }>;
 }) {
   const user = await getSessionUser(db);
   if (!user) redirect('/sign-in');
@@ -37,6 +37,8 @@ export default async function Home({
   const decides = active.role === 'OWNER' || active.role === 'ADMIN';
   const waiting = requests.filter((request) => request.status === 'PENDING' && decides);
   const mine = requests.filter((request) => request.userId === user.id);
+  const openMine = mine.filter((request) => request.status === 'PENDING' || request.status === 'APPROVED');
+  const cancelling = params.cancel ? openMine.find((request) => request.id === params.cancel) : undefined;
 
   return (
     <main className="page">
@@ -70,6 +72,38 @@ export default async function Home({
 
       {params.error && <p className="banner banner--error">{params.error}</p>}
       {params.notice && <p className="banner banner--ok">{params.notice}</p>}
+
+      {params.cancel && !cancelling && (
+        <p className="banner banner--error">That request is not yours to cancel, or it is already decided.</p>
+      )}
+
+      {cancelling && (
+        <section className="confirm" aria-labelledby="cancel-heading">
+          <h2 id="cancel-heading">Cancel this request?</h2>
+          <p className="confirm__what">
+            {iso(cancelling.startDate)} → {iso(cancelling.endDate)} · {cancelling.type.toLowerCase()} ·{' '}
+            {cancelling.workingDays} day(s)
+          </p>
+          <p className="muted small">
+            {cancelling.status === 'APPROVED'
+              ? 'These days go back into your balance once you cancel.'
+              : 'Nothing has been approved yet; cancelling closes the request.'}{' '}
+            This cannot be undone.
+          </p>
+          <div className="actions">
+            <form action={`/api/leave-requests/${cancelling.id}/decision`} method="post">
+              <input type="hidden" name="tenantId" value={active.tenantId} />
+              <input type="hidden" name="decision" value="CANCEL" />
+              <button type="submit" className="danger">
+                Yes, cancel it
+              </button>
+            </form>
+            <a className="linkbtn" href={`/?tenant=${active.tenantId}`}>
+              Keep it
+            </a>
+          </div>
+        </section>
+      )}
 
       <section className="cards">
         <div className="card">
@@ -151,13 +185,9 @@ export default async function Home({
                 </div>
                 <div className="request__action">
                   {(request.status === 'PENDING' || request.status === 'APPROVED') && (
-                    <form action={`/api/leave-requests/${request.id}/decision`} method="post">
-                      <input type="hidden" name="tenantId" value={active.tenantId} />
-                      <input type="hidden" name="decision" value="CANCEL" />
-                      <button type="submit" className="ghost">
-                        Cancel
-                      </button>
-                    </form>
+                    <a className="linkbtn" href={`/?tenant=${active.tenantId}&cancel=${request.id}`}>
+                      Cancel
+                    </a>
                   )}
                 </div>
               </li>
