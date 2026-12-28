@@ -1,0 +1,113 @@
+:root {
+  --ink: #1c2430;
+  --muted: #667085;
+  --line: #e3e7ee;
+  --paper: #f6f7fa;
+  --card: #ffffff;
+  --accent: #2c5f9e;
+  --ok: #1f7a4d;
+  --bad: #a8323a;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+.masthead {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--line);
+  background: var(--card);
+}
+.brand { font-weight: 700; font-size: 20px; color: var(--ink); text-decoration: none; letter-spacing: -0.02em; }
+.tagline { color: var(--muted); font-size: 13px; }
+
+.page { max-width: 920px; margin: 0 auto; padding: 28px 24px 60px; }
+.page--narrow { max-width: 620px; }
+h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: -0.02em; }
+h2 { font-size: 15px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 28px 0 10px; }
+.muted { color: var(--muted); font-size: 13px; }
+.small { font-size: 12px; }
+.empty { color: var(--muted); font-size: 14px; }
+
+.topline { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.switcher { display: flex; gap: 8px; margin-top: 14px; }
+.chip {
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 13px;
+  text-decoration: none;
+}
+.chip--on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+
+.banner { border-radius: 8px; padding: 10px 12px; font-size: 14px; margin: 14px 0 0; }
+.banner--error { background: #fdeceb; color: var(--bad); border: 1px solid #f6cfcc; }
+.banner--ok { background: #eaf6ef; color: var(--ok); border: 1px solid #cbe8d8; }
+
+.cards { display: grid; grid-template-columns: 240px 1fr; gap: 16px; margin-top: 20px; }
+@media (max-width: 720px) { .cards { grid-template-columns: 1fr; } }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+.card h2 { margin-top: 0; }
+.big { font-size: 40px; font-weight: 700; margin: 4px 0; letter-spacing: -0.03em; }
+
+.form { display: grid; gap: 10px; }
+.form label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+input, select {
+  font: inherit;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+}
+button {
+  font: inherit;
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+}
+button.ghost { background: transparent; color: var(--accent); }
+button.danger { background: var(--bad); border-color: var(--bad); }
+
+.list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.item {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  align-items: center;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 14px;
+}
+.actions { display: flex; gap: 8px; align-items: center; }
+.reject { display: flex; gap: 6px; align-items: center; }
+.reject input { width: 140px; }
+
+.table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; font-size: 14px; }
+.table th, .table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.table th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; }
+.table tr:last-child td { border-bottom: none; }
+
+.status { border-radius: 999px; padding: 2px 8px; font-size: 12px; font-weight: 600; }
+.status--pending { background: #fff4e5; color: #8a5a12; }
+.status--approved { background: #eaf6ef; color: var(--ok); }
+.status--rejected { background: #fdeceb; color: var(--bad); }
+.status--cancelled { background: #eef0f4; color: var(--muted); }
+
+.footer { text-align: center; color: var(--muted); font-size: 12px; padding: 24px; }
