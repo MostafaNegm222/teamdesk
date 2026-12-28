@@ -168,9 +168,13 @@ What is needed:
 
 ## Limits, stated plainly
 
-- **Auth is deliberately small.** Passwords and server-side sessions are real, but there
-  is no password reset, no email verification, no 2FA, and the rate limit is per email
-  only, not per IP.
+- **Email is not actually delivered.** There is no mail provider configured, so the
+  confirmation link appears on the `/verify` page (and in the server log) instead of
+  arriving by email. Set `EMAIL_TRANSPORT=log` to hide it from the page and keep it in the
+  log only. Wiring a real provider is one function, and needs an SMTP or API key.
+- **Auth is deliberately small.** Passwords, confirmed emails and server-side sessions are
+  real, but there is no password reset, no 2FA, and the rate limit is per email only, not
+  per IP.
 - **One workspace per new account** at sign-up, with no invitation flow yet, so a new
   account cannot be added to an existing workspace through the UI.
 - **No email or notifications.** A decision is visible only when someone opens the app.
