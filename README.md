@@ -93,9 +93,18 @@ cannot be decided even by its owner).
 Indexes on `(tenantId, status)` and `(userId, startDate)`, cascading deletes from tenant
 and user.
 
-## Deploying it
+## Live
 
-Not deployed yet. What is needed:
+https://teamdesk-chi.vercel.app - deployed on Vercel from `main`, with a Prisma Postgres
+database provisioned through Vercel's own integration on the project. `DATABASE_URL` and
+friends come from that integration; `SESSION_SECRET` is set on the project. The database
+was migrated with `prisma migrate deploy` and seeded with the demo data, so the sign-in
+picker lists the four seeded people. The seeded request in the screenshots was created and
+approved through the live UI.
+
+## Deploying it somewhere else
+
+What is needed:
 
 1. A Postgres database (Neon or Supabase free tier works). Set `DATABASE_URL`.
 2. `npx prisma migrate deploy` against it, and optionally the seed.
