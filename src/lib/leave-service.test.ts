@@ -129,6 +129,30 @@ describe('deciding a request', () => {
     expect(row.status).toBe('PENDING');
   });
 
+  it('stops a second cancel on the same request', async () => {
+    const request = await service.create(ids.tenantA, ids.member, {
+      type: 'VACATION',
+      startDate: '2027-05-03',
+      endDate: '2027-05-04',
+    });
+    await service.decide(ids.tenantA, request.id, ids.member, 'CANCEL');
+    await expect(service.decide(ids.tenantA, request.id, ids.member, 'CANCEL')).rejects.toThrow(
+      /cannot become cancelled/,
+    );
+  });
+
+  it('stops cancelling a request that was already rejected', async () => {
+    const request = await service.create(ids.tenantA, ids.member, {
+      type: 'VACATION',
+      startDate: '2027-05-05',
+      endDate: '2027-05-06',
+    });
+    await service.decide(ids.tenantA, request.id, ids.admin, 'REJECT', 'Busy week.');
+    await expect(service.decide(ids.tenantA, request.id, ids.member, 'CANCEL')).rejects.toThrow(/cannot become cancelled/);
+    const row = await db.leaveRequest.findUniqueOrThrow({ where: { id: request.id } });
+    expect(row.status).toBe('REJECTED');
+  });
+
   it('stops someone outside the workspace deciding anything', async () => {
     const request = await service.create(ids.tenantA, ids.member, {
       type: 'VACATION',
