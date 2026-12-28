@@ -118,6 +118,26 @@ describe('deciding a request', () => {
     await expect(service.decide(ids.tenantA, request.id, ids.member, 'APPROVE')).rejects.toThrow(RuleError);
   });
 
+  it('stops a member cancelling somebody else request', async () => {
+    const request = await service.create(ids.tenantA, ids.other, {
+      type: 'VACATION',
+      startDate: '2027-04-20',
+      endDate: '2027-04-21',
+    });
+    await expect(service.decide(ids.tenantA, request.id, ids.member, 'CANCEL')).rejects.toThrow(/Only the person who asked/);
+    const row = await db.leaveRequest.findUniqueOrThrow({ where: { id: request.id } });
+    expect(row.status).toBe('PENDING');
+  });
+
+  it('stops someone outside the workspace deciding anything', async () => {
+    const request = await service.create(ids.tenantA, ids.member, {
+      type: 'VACATION',
+      startDate: '2027-04-22',
+      endDate: '2027-04-23',
+    });
+    await expect(service.decide(ids.tenantA, request.id, ids.outsider, 'APPROVE')).rejects.toThrow(/not a member/);
+  });
+
   it('stops an admin approving their own request', async () => {
     const request = await service.create(ids.tenantA, ids.admin, {
       type: 'VACATION',
