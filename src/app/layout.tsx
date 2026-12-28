@@ -18,8 +18,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         </header>
         {children}
         <footer className="footer">
-          Demo project: accounts are real (bcrypt + server-side sessions), but there is no password reset or email
-          verification.
+          Demo project: accounts are real (bcrypt, server-side sessions, confirmed email). No password reset yet, and
+          email delivery runs in demo mode.
         </footer>
       </body>
     </html>
