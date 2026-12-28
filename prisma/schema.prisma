@@ -44,13 +44,29 @@ model User {
   id           String   @id @default(cuid())
   email        String   @unique
   name         String
-  passwordHash String @default("")
-  createdAt    DateTime @default(now())
+  passwordHash    String    @default("")
+  emailVerifiedAt DateTime?
+  createdAt       DateTime  @default(now())
 
   memberships Membership[]
   requested   LeaveRequest[] @relation("requester")
   decided     LeaveRequest[] @relation("decider")
   sessions    Session[]
+  emailTokens EmailToken[]
+}
+
+/// A one-time email confirmation token. Only the hash of the token is stored.
+model EmailToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 /// A server-side session. The cookie only carries the opaque token.

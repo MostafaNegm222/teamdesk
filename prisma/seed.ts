@@ -37,8 +37,8 @@ async function main() {
   for (const person of people) {
     const user = await db.user.upsert({
       where: { email: person.email },
-      update: { passwordHash },
-      create: { email: person.email, name: person.name, passwordHash },
+      update: { passwordHash, emailVerifiedAt: new Date() },
+      create: { email: person.email, name: person.name, passwordHash, emailVerifiedAt: new Date() },
     });
     for (const tenant of person.tenants) {
       await db.membership.upsert({
