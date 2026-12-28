@@ -18,7 +18,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         </header>
         {children}
         <footer className="footer">
-          Demo data only. Signed-in sessions are a signed cookie, not a password login.
+          Demo project: accounts are real (bcrypt + server-side sessions), but there is no password reset or email
+          verification.
         </footer>
       </body>
     </html>
