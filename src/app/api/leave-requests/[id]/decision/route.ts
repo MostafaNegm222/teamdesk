@@ -5,6 +5,12 @@ import { getSessionUser } from '../../../../../lib/auth';
 import { RuleError } from '../../../../../domain/leave';
 import type { Decision } from '../../../../../lib/leave-service';
 
+const PAST_TENSE: Record<Decision, string> = {
+  APPROVE: 'approved',
+  REJECT: 'rejected',
+  CANCEL: 'cancelled',
+};
+
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
   const user = await getSessionUser(db);
   if (!user) redirect('/sign-in');
@@ -23,5 +29,6 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     if (error instanceof RuleError) redirect(`${back}&error=${encodeURIComponent(error.message)}`);
     throw error;
   }
-  redirect(`${back}&notice=${encodeURIComponent(`Request ${decision.toLowerCase()}d.`)}`);
+  const word = PAST_TENSE[decision] ?? `${decision.toLowerCase()}d`;
+  redirect(`${back}&notice=${encodeURIComponent(`Request ${word}.`)}`);
 }
