@@ -100,19 +100,25 @@ export default async function Home({
                     {request.reason ? <span className="muted"> — {request.reason}</span> : null}
                   </div>
                   <div className="actions">
-                    <form action={`/api/leave-requests/${request.id}/decision`} method="post">
-                      <input type="hidden" name="tenantId" value={active.tenantId} />
-                      <input type="hidden" name="decision" value="APPROVE" />
-                      <button type="submit">Approve</button>
-                    </form>
+                    {request.userId === user.id ? (
+                      <span className="muted small">Your own request - someone else has to decide it.</span>
+                    ) : (
+                      <>
+                        <form action={`/api/leave-requests/${request.id}/decision`} method="post">
+                          <input type="hidden" name="tenantId" value={active.tenantId} />
+                          <input type="hidden" name="decision" value="APPROVE" />
+                          <button type="submit">Approve</button>
+                        </form>
                     <form action={`/api/leave-requests/${request.id}/decision`} method="post" className="reject">
                       <input type="hidden" name="tenantId" value={active.tenantId} />
                       <input type="hidden" name="decision" value="REJECT" />
                       <input type="text" name="note" placeholder="Why not" aria-label="Reason for rejecting" required minLength={3} />
-                      <button type="submit" className="danger">
-                        Reject
-                      </button>
-                    </form>
+                          <button type="submit" className="danger">
+                            Reject
+                          </button>
+                        </form>
+                      </>
+                    )}
                   </div>
                 </li>
               ))}
