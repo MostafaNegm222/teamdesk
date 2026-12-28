@@ -123,6 +123,7 @@ export default async function Home({
 
       <section>
         <h2>Your requests</h2>
+        {!decides && <p className="muted small">An owner or admin in this workspace approves or rejects them.</p>}
         {mine.length === 0 ? (
           <p className="empty">You have not asked for any time off yet.</p>
         ) : (
