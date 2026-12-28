@@ -49,8 +49,10 @@ npm install
 node scripts/db-run.mjs npx prisma migrate deploy
 node scripts/db-run.mjs node --experimental-strip-types prisma/seed.ts
 
-# tests: unit rules plus integration tests against that same Postgres
+# tests: unit rules plus integration tests against that same Postgres.
+# The database tests clear the tables, so run the seed again afterwards.
 npm test
+npm run db:seed
 
 # the app
 node scripts/db-run.mjs npm run dev     # http://localhost:3000
@@ -69,6 +71,9 @@ sets a signed cookie naming the person.
 ```bash
 npm test        # 37 tests: 21 rule tests, 16 database tests
 ```
+
+They reset the tables they use, so a seeded demo needs `npm run db:seed` again after a
+test run.
 
 The database tests run against a real Postgres and cover the paths that only a database
 can show: overlap detection, the balance check inside a transaction, cancelling an
