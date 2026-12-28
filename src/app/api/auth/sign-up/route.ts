@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
-import { db } from '@/lib/db';
-import { createSession, hashPassword, setSessionCookie } from '@/lib/auth';
+import { db } from '../../../../lib/db';
+import { hashPassword } from '../../../../lib/auth';
+import { confirmationLink, createEmailToken, emailTransport } from '../../../../lib/email';
 
 const MIN_PASSWORD = 8;
 
@@ -21,7 +22,13 @@ export async function POST(request: Request) {
   }
 
   const existing = await db.user.findUnique({ where: { email } });
-  if (existing) redirect(back({ name, email }, 'An account with that email already exists. Sign in instead.'));
+  if (existing) {
+    redirect(
+      existing.emailVerifiedAt
+        ? back({ name, email }, 'An account with that email already exists. Sign in instead.')
+        : `/verify?email=${encodeURIComponent(email)}&resent=0&error=${encodeURIComponent('That email is already signed up but not confirmed. Use the resend button.')}`,
+    );
+  }
 
   const passwordHash = await hashPassword(password);
   const slugBase =
@@ -51,7 +58,13 @@ export async function POST(request: Request) {
     },
   });
 
-  const session = await createSession(db, user.id);
-  await setSessionCookie(session.id, session.expiresAt);
-  redirect('/');
+  const { token } = await createEmailToken(db, user.id);
+  const origin = new URL(request.url).origin;
+  const link = confirmationLink(origin, token);
+  const transport = emailTransport();
+  await transport.sendConfirmation(email, link);
+
+  // Demo mode has no mail provider, so the link comes back with the redirect.
+  const demo = transport.name === 'demo' ? `&demo=${encodeURIComponent(link)}` : '';
+  redirect(`/verify?email=${encodeURIComponent(email)}&sent=1${demo}`);
 }
