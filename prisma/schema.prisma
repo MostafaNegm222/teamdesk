@@ -22,6 +22,17 @@ enum LeaveType {
   SICK
 }
 
+enum TaxMode {
+  STANDARD
+  NONE
+  FLAT
+}
+
+enum RunStatus {
+  DRAFT
+  FINAL
+}
+
 enum LeaveStatus {
   PENDING
   APPROVED
@@ -34,10 +45,17 @@ model Tenant {
   name            String
   slug            String    @unique
   annualLeaveDays Int       @default(20)
+  /// Payroll settings. STANDARD uses the dated Egyptian rate sets; NONE and FLAT
+  /// are the per-workspace override for demo data and for tenants outside Egypt.
+  payrollTaxMode  TaxMode   @default(STANDARD)
+  payrollFlatRate Decimal?  @db.Decimal(6, 4)
+  payrollCurrency String    @default("EGP")
   createdAt       DateTime  @default(now())
 
   memberships Membership[]
   requests    LeaveRequest[]
+  salaries    SalaryAccount[]
+  payrollRuns PayrollRun[]
 }
 
 model User {
@@ -53,6 +71,8 @@ model User {
   decided     LeaveRequest[] @relation("decider")
   sessions    Session[]
   emailTokens EmailToken[]
+  salaries    SalaryAccount[]
+  payslips    PayrollLine[]
 }
 
 /// A one-time email confirmation token. Only the hash of the token is stored.
@@ -126,4 +146,99 @@ model LeaveRequest {
 
   @@index([tenantId, status])
   @@index([userId, startDate])
+}
+
+
+/// A dated salary tax table. The columns are the Article 8 columns, stored as
+/// JSON so a change is a new row, not a code edit: [{ upTo, bands: [{ upTo, rate }] }].
+model SalaryTaxRateSet {
+  id                String   @id @default(cuid())
+  jurisdiction      String   @default("EG")
+  label             String
+  effectiveFrom     DateTime @db.Date
+  currency          String   @default("EGP")
+  personalExemption Decimal  @db.Decimal(12, 2)
+  roundingTo        Int      @default(10)
+  columns           Json
+  createdAt         DateTime @default(now())
+
+  @@unique([jurisdiction, effectiveFrom])
+}
+
+/// A dated social insurance rate set: employee and employer rates on the
+/// insurable wage, with the monthly floor and ceiling.
+model SocialInsuranceRateSet {
+  id                 String   @id @default(cuid())
+  jurisdiction       String   @default("EG")
+  label              String
+  effectiveFrom      DateTime @db.Date
+  currency           String   @default("EGP")
+  employeeRate       Decimal  @db.Decimal(6, 4)
+  employerRate       Decimal  @db.Decimal(6, 4)
+  monthlyWageFloor   Decimal  @db.Decimal(12, 2)
+  monthlyWageCeiling Decimal  @db.Decimal(12, 2)
+  createdAt          DateTime @default(now())
+
+  @@unique([jurisdiction, effectiveFrom])
+}
+
+/// One row per salary change, so a raise never rewrites an earlier month.
+model SalaryAccount {
+  id            String   @id @default(cuid())
+  tenantId      String
+  userId        String
+  monthlyGross  Decimal  @db.Decimal(12, 2)
+  currency      String   @default("EGP")
+  effectiveFrom DateTime @db.Date
+  createdAt     DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, userId, effectiveFrom])
+  @@index([tenantId, userId])
+}
+
+/// One month of payroll for a workspace.
+model PayrollRun {
+  id                 String    @id @default(cuid())
+  tenantId           String
+  /// "2026-12"
+  month              String
+  status             RunStatus @default(DRAFT)
+  currency           String    @default("EGP")
+  taxRateSetId       String?
+  insuranceRateSetId String?
+  taxMode            TaxMode   @default(STANDARD)
+  createdById        String
+  createdAt          DateTime  @default(now())
+
+  tenant Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  lines  PayrollLine[]
+
+  @@unique([tenantId, month])
+}
+
+/// One person's payslip inside a run. Every figure the calculation produced is
+/// stored, so a payslip does not change when the rates change later.
+model PayrollLine {
+  id                 String  @id @default(cuid())
+  runId              String
+  userId             String
+  gross              Decimal @db.Decimal(12, 2)
+  bonus              Decimal @db.Decimal(12, 2) @default(0)
+  unpaidDays         Int     @default(0)
+  unpaidDeduction    Decimal @db.Decimal(12, 2) @default(0)
+  employeeInsurance  Decimal @db.Decimal(12, 2) @default(0)
+  employerInsurance  Decimal @db.Decimal(12, 2) @default(0)
+  taxableAnnual      Decimal @db.Decimal(12, 2) @default(0)
+  incomeTaxAnnual    Decimal @db.Decimal(12, 2) @default(0)
+  incomeTax          Decimal @db.Decimal(12, 2) @default(0)
+  net                Decimal @db.Decimal(12, 2) @default(0)
+  employerCost       Decimal @db.Decimal(12, 2) @default(0)
+
+  run  PayrollRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  user User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([runId, userId])
 }
