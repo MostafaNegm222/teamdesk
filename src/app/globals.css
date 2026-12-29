@@ -214,3 +214,21 @@ button.danger { background: var(--bad); border-color: var(--bad); }
   .page { max-width: none; padding: 0; }
   .payslip { break-inside: avoid; border-color: #999; }
 }
+
+.report { margin-top: 22px; }
+.report h2 { margin-bottom: 8px; }
+.report__month { margin-top: 14px; }
+.report__month h3 { margin: 0 0 4px; font-size: 15px; }
+.table__total td { font-weight: 700; border-top: 2px solid var(--line); border-bottom: none; }
+.print-only { display: none; }
+@media print {
+  .no-print { display: none !important; }
+  .print-only { display: block; margin-bottom: 12px; }
+  .report { break-inside: auto; }
+  .report h2 { font-size: 15px; border-bottom: 1px solid #999; padding-bottom: 3px; }
+  .table { font-size: 11px; }
+  .table th, .table td { padding: 4px 5px; }
+  .table input, .linkbtn { display: none !important; }
+  .report__month { break-inside: avoid; }
+  a { color: inherit; text-decoration: none; }
+}
