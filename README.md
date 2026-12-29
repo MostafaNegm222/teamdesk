@@ -186,3 +186,47 @@ What is needed:
 - **Concurrency:** the balance check reads then writes in one transaction, but two
   approvals racing on the same person's balance are not locked against each other.
   A real deployment would use `SELECT ... FOR UPDATE` or a serializable transaction.
+
+## Payroll
+
+One month at a time, for the people who have a salary in the workspace. `/payroll`
+runs the month and shows every line of the calculation; a member sees only their
+own payslips, an owner or admin sees the whole month and sets salaries.
+
+What it computes:
+
+- **Gross** from the person's dated salary row, plus any bonus for the month,
+  less a thirtieth of the month for each unpaid day.
+- **Social insurance (employee)** at 11% of the insurable wage, kept between the
+  monthly floor and ceiling (EGP 2,700 to 16,700 from 1 January 2026). The
+  employer share is 18.75% and is shown as part of the employer cost.
+- **Salary tax** with the Egyptian Article 8 table as replaced by Law 7/2024:
+  six columns chosen by the annual net taxable income, with the lowest band
+  dropped as the column rises, the EGP 20,000 personal exemption (Article 13)
+  and social insurance taken off first, and the annual net taxable income
+  rounded down to the nearest EGP 10. The month is annualised (twelve months of
+  the same pay) and the annual tax is spread back over twelve.
+
+Every rate set carries an `effectiveFrom` date, in the database, so a January
+change is a new row rather than a code edit. A workspace can also switch salary
+tax off, or use a flat rate, for demo data or for a tenant outside Egypt.
+
+Limits, stated plainly:
+
+- These are estimates, not tax advice, and not a payslip a tax authority would
+  accept. Statutory rates, exemptions and treatment codes should be reviewed by
+  an accountant before a company runs real payroll on them.
+- The law's cumulative method recomputes tax each run against year-to-date pay.
+  Here a month is annualised on its own, which gives the same answer while pay
+  is steady; a mid-year joiner, a leaver or a one-off bonus run can differ from
+  the cumulative figure.
+- Nothing is paid out and nothing is filed: no bank transfer, no Form 4, no
+  monthly return, no end-of-service or special treatment codes.
+- Social insurance is calculated on the monthly gross as the insurable wage. If
+  a company insures people on a different wage, that figure is not entered yet.
+
+Sources: Law 7/2024 (Article 8 table, rounding, Article 13 exemption)
+https://eta.gov.eg/sites/default/files/2024-03/law_no.7-2024.pdf and the NOSI
+notice of 30 November 2025 for the 2026 insurable wage limits
+https://www.nosi.gov.eg/ar/news/Pages/2025-11-30.aspx. The figures are checked
+against worked examples in `src/domain/payroll.test.ts`.
