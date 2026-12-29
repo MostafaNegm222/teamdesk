@@ -58,6 +58,7 @@ code { background: #eef1f6; border-radius: 4px; padding: 1px 4px; font-size: 12p
 .banner { border-radius: 8px; padding: 10px 12px; font-size: 14px; margin: 14px 0 0; }
 .banner--error { background: #fdeceb; color: var(--bad); border: 1px solid #f6cfcc; }
 .banner--ok { background: #eaf6ef; color: var(--ok); border: 1px solid #cbe8d8; }
+.banner--warn { background: #fff8e6; color: #7a5a00; border: 1px solid #f0dfae; }
 
 .cards { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 16px; margin-top: 20px; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
@@ -194,3 +195,22 @@ button.danger { background: var(--bad); border-color: var(--bad); }
 }
 .linkbtn:hover { background: rgba(0, 0, 0, 0.04); }
 .request__action .linkbtn { width: 100%; }
+
+.table { width: 100%; border-collapse: collapse; margin: 8px 0 14px; font-size: 14px; }
+.table th, .table td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); }
+.table th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.table input { width: 100%; max-width: 120px; }
+.payslip { border: 1px solid var(--line); border-radius: 12px; padding: 14px; background: var(--card); }
+.payslip__head { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+.breakdown { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 6px 18px; margin: 0; font-size: 14px; }
+.breakdown div { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px dotted var(--line); padding: 3px 0; }
+.breakdown dt { color: var(--muted); margin: 0; }
+.breakdown dd { margin: 0; font-variant-numeric: tabular-nums; }
+.breakdown__total { grid-column: 1 / -1; font-weight: 700; border-bottom: 2px solid var(--line) !important; }
+.inline-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-top: 10px; }
+.inline-form .field { margin: 0; }
+@media print {
+  .topline, .banner--warn, .inline-form, .switcher, form { display: none !important; }
+  .page { max-width: none; padding: 0; }
+  .payslip { break-inside: avoid; border-color: #999; }
+}
