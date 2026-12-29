@@ -230,3 +230,24 @@ https://eta.gov.eg/sites/default/files/2024-03/law_no.7-2024.pdf and the NOSI
 notice of 30 November 2025 for the 2026 insurable wage limits
 https://www.nosi.gov.eg/ar/news/Pages/2025-11-30.aspx. The figures are checked
 against worked examples in `src/domain/payroll.test.ts`.
+
+## Reports
+
+`/reports` has three printable reports for a workspace, in one page:
+
+- **Leave balance and usage** for a chosen year: the allowance, vacation days
+  taken, sick days taken, what is left, and how many requests are still pending.
+  Only approved requests count as taken.
+- **Salary over the last 6 or 12 months**: one block per payroll month with each
+  person's gross, bonus, salary tax, net and employer cost, plus a total row.
+  The figures are the ones stored on the run, so a later rate change does not
+  rewrite an earlier month.
+- **Leave history**: every request with dates, working days, type, status, who
+  decided it and the note they left.
+
+"Print / Save as PDF" sends the page through the browser's own print dialog;
+the print stylesheet drops the controls and the navigation and keeps the tables.
+No PDF is generated on the server, so there is nothing extra to host.
+
+An owner or admin sees the whole workspace; a member sees only their own rows in
+all three reports. The salary report shows nothing before the first payroll run.
