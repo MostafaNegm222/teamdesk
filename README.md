@@ -251,3 +251,45 @@ No PDF is generated on the server, so there is nothing extra to host.
 
 An owner or admin sees the whole workspace; a member sees only their own rows in
 all three reports. The salary report shows nothing before the first payroll run.
+
+## Invitations
+
+An owner or admin opens **Team**, enters an address and picks admin or member.
+The invitation belongs to that workspace and that address, and the token is
+stored only as a hash.
+
+- The link is good for seven days and works once. An expired or already used
+  link is refused with the reason on the page.
+- Accepting needs a signed-in session whose email matches the invitation. The
+  token says "this link", the session says "this person"; a signed-in visitor
+  with the wrong address is told to sign in as the invited one.
+- Someone without an account can create one from the invitation. That joins the
+  inviting workspace with the invited role instead of starting a new workspace,
+  and the address is fixed to the invited one. An existing account is never
+  duplicated: the email is unique and the seat is added to the existing person.
+- An address that is already in the workspace, or one with a pending invitation,
+  is refused rather than creating a second invite.
+
+## Password reset
+
+**Forgot your password?** on the sign-in page asks for an address and always
+answers the same way, whether or not that address has an account, so the page
+cannot be used to find out who is registered. A real account gets a link that is
+good for an hour and works once.
+
+Setting the new password changes the bcrypt hash, spends the token, and deletes
+every session that user had, so an old cookie cannot outlive a reset. Expired,
+used and unknown tokens are refused with the reason on the page.
+
+Limits, stated plainly:
+
+- There is no mail provider yet, so both links run in demo mode: the page shows
+  the link it would have emailed (and `EMAIL_TRANSPORT=log` writes it to the
+  server log instead). Anyone who can see the page can use the link, which is
+  fine for a demo and not fine for real accounts.
+- There is no "revoke invitation" button and no "resend" button; an invitation
+  simply expires. An admin who needs to withdraw one has to wait it out.
+- Forgot-password is not rate limited. Sign-in is (5 failures per email in 15
+  minutes), but the reset request itself is not.
+- Changing a password does not notify the account by email, because nothing is
+  emailed in demo mode.
