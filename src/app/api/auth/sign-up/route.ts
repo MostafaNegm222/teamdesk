@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import { db } from '../../../../lib/db';
 import { hashPassword } from '../../../../lib/auth';
 import { confirmationLink, createEmailToken, emailTransport } from '../../../../lib/email';
+import { AccountsService } from '../../../../lib/accounts-service';
 
 const MIN_PASSWORD = 8;
 
@@ -14,6 +15,7 @@ export async function POST(request: Request) {
   const email = String(form.get('email') ?? '').trim().toLowerCase();
   const password = String(form.get('password') ?? '');
   const workspace = String(form.get('workspaceName') ?? '').trim();
+  const inviteToken = String(form.get('invite') ?? '').trim();
 
   if (!name) redirect(back({ name, email }, 'Tell us your name.'));
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) redirect(back({ name, email }, 'That does not look like an email address.'));
@@ -31,6 +33,26 @@ export async function POST(request: Request) {
   }
 
   const passwordHash = await hashPassword(password);
+
+  // An invited person joins that workspace; they do not start their own.
+  const accounts = new AccountsService(db);
+  const invite = inviteToken ? await accounts.stateOf(inviteToken) : { state: 'unknown' as const };
+  const joining = invite.state === 'valid' && invite.invitation?.email.toLowerCase() === email;
+
+  if (inviteToken && !joining) {
+    redirect(back({ name, email }, 'That invitation link is not valid for this address. Ask for a new one.'));
+  }
+
+  if (joining) {
+    const user = await db.user.create({ data: { name, email, passwordHash } });
+    await accounts.joinOnSignUp(inviteToken, user.id, email);
+    const { token, expiresAt } = await createEmailToken(db, user.id);
+    const link = confirmationLink(new URL(request.url).origin, token);
+    await emailTransport().sendConfirmation(email, link);
+    const demo = emailTransport().name === 'demo' ? `&demo=${encodeURIComponent(link)}` : '';
+    redirect(`/verify?email=${encodeURIComponent(email)}&expires=${expiresAt.getTime()}${demo}`);
+  }
+
   const slugBase =
     (workspace || `${name}'s workspace`)
       .toLowerCase()
