@@ -56,6 +56,7 @@ model Tenant {
   requests    LeaveRequest[]
   salaries    SalaryAccount[]
   payrollRuns PayrollRun[]
+  invitations Invitation[]
 }
 
 model User {
@@ -73,6 +74,8 @@ model User {
   emailTokens EmailToken[]
   salaries    SalaryAccount[]
   payslips    PayrollLine[]
+  passwordResets PasswordResetToken[]
+  invitationsSent Invitation[] @relation("inviter")
 }
 
 /// A one-time email confirmation token. Only the hash of the token is stored.
@@ -241,4 +244,39 @@ model PayrollLine {
   user User       @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([runId, userId])
+}
+
+
+/// A seat offered by an owner or admin. Only the hash of the token is stored,
+/// the email decides who may accept it, and a token is spent once.
+model Invitation {
+  id          String   @id @default(cuid())
+  tenantId    String
+  email       String
+  role        Role     @default(MEMBER)
+  tokenHash   String   @unique
+  expiresAt   DateTime
+  usedAt      DateTime?
+  invitedById String
+  createdAt   DateTime @default(now())
+
+  tenant    Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  invitedBy User   @relation("inviter", fields: [invitedById], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, email])
+}
+
+/// A password reset link. Hash only, one use, short life, and spending it ends
+/// every session the user had.
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
