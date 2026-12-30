@@ -18,6 +18,7 @@ export async function POST(request: Request) {
   const form = await request.formData();
   const email = String(form.get('email') ?? '').trim().toLowerCase();
   const password = String(form.get('password') ?? '');
+  const next = String(form.get('next') ?? '');
 
   if (!email || !password) redirect(back(email, 'Enter your email and password.'));
 
@@ -46,5 +47,7 @@ export async function POST(request: Request) {
   await pruneExpiredSessions(db);
   const session = await createSession(db, user.id);
   await setSessionCookie(session.id, session.expiresAt);
+  // Only a same-site path is honoured, so the parameter cannot bounce anyone off-site.
+  if (next.startsWith('/') && !next.startsWith('//')) redirect(next);
   redirect('/');
 }
