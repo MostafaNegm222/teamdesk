@@ -18,6 +18,9 @@ import type { Role } from '../domain/leave';
 
 export const INVITE_DAYS = 7;
 export const RESET_MINUTES = 60;
+/** Reset requests allowed per address inside the window. */
+export const MAX_RESET_REQUESTS = 3;
+export const RESET_WINDOW_MINUTES = 15;
 const MIN_PASSWORD = 8;
 
 export class AccountError extends Error {
@@ -190,6 +193,17 @@ export class AccountsService {
   async requestPasswordReset(email: string, origin: string): Promise<InviteResult | null> {
     const address = normaliseEmail(email);
     if (!isEmail(address)) return null;
+
+    // Counted before anything else, for every address, so the answer and the
+    // work done stay the same whether or not the address has an account.
+    const since = new Date(Date.now() - RESET_WINDOW_MINUTES * 60 * 1000);
+    const recent = await this.db.passwordResetAttempt.count({ where: { email: address, createdAt: { gte: since } } });
+    if (recent >= MAX_RESET_REQUESTS) return null;
+    await this.db.passwordResetAttempt.create({ data: { email: address } });
+    await this.db.passwordResetAttempt.deleteMany({
+      where: { createdAt: { lt: new Date(Date.now() - 24 * 60 * 60 * 1000) } },
+    });
+
     const user = await this.db.user.findUnique({ where: { email: address } });
     if (!user) return null;
 

@@ -23,6 +23,7 @@ const ids = {
 async function reset() {
   await db.invitation.deleteMany();
   await db.passwordResetToken.deleteMany();
+  await db.passwordResetAttempt.deleteMany();
   await db.session.deleteMany();
   await db.membership.deleteMany({ where: { tenantId: { in: [ids.acme, ids.globex] } } });
   await db.user.deleteMany({ where: { id: { in: [ids.owner, ids.admin, ids.member, ids.outsider] } } });
@@ -208,6 +209,30 @@ describe('accepting an invitation', () => {
 });
 
 describe('password reset', () => {
+  it('stops after three requests for the same address in fifteen minutes', async () => {
+    const first = await service.requestPasswordReset('inv-member@acme.test', 'https://teamdesk.test');
+    const second = await service.requestPasswordReset('inv-member@acme.test', 'https://teamdesk.test');
+    const third = await service.requestPasswordReset('inv-member@acme.test', 'https://teamdesk.test');
+    expect([first, second, third].every(Boolean)).toBe(true);
+    expect(await db.passwordResetToken.count({ where: { userId: ids.member } })).toBe(3);
+
+    // The fourth looks exactly like the ones before it and sends nothing.
+    expect(await service.requestPasswordReset('inv-member@acme.test', 'https://teamdesk.test')).toBeNull();
+    expect(await db.passwordResetToken.count({ where: { userId: ids.member } })).toBe(3);
+
+    // Another address is unaffected.
+    expect(await service.requestPasswordReset('inv-admin@acme.test', 'https://teamdesk.test')).toBeTruthy();
+  });
+
+  it('counts an unknown address the same way, so the limit cannot be used to probe', async () => {
+    for (let i = 0; i < 3; i += 1) {
+      expect(await service.requestPasswordReset('nobody-here@acme.test', 'https://teamdesk.test')).toBeNull();
+    }
+    expect(await db.passwordResetAttempt.count({ where: { email: 'nobody-here@acme.test' } })).toBe(3);
+    expect(await service.requestPasswordReset('nobody-here@acme.test', 'https://teamdesk.test')).toBeNull();
+    expect(await db.passwordResetAttempt.count({ where: { email: 'nobody-here@acme.test' } })).toBe(3);
+  });
+
   it('issues a token, changes the password and ends every session', async () => {
     const session = await createSession(db, ids.member);
     expect(await db.session.count({ where: { userId: ids.member } })).toBe(1);
