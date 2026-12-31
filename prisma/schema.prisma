@@ -280,3 +280,13 @@ model PasswordResetToken {
 
   @@index([userId])
 }
+
+/// One row per password reset request, so an address cannot be hammered.
+/// The same table backs the sign-in limit; this one counts by address only.
+model PasswordResetAttempt {
+  id        String   @id @default(cuid())
+  email     String
+  createdAt DateTime @default(now())
+
+  @@index([email, createdAt])
+}
