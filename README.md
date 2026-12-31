@@ -289,7 +289,10 @@ Limits, stated plainly:
   fine for a demo and not fine for real accounts.
 - There is no "revoke invitation" button and no "resend" button; an invitation
   simply expires. An admin who needs to withdraw one has to wait it out.
-- Forgot-password is not rate limited. Sign-in is (5 failures per email in 15
-  minutes), but the reset request itself is not.
+- Forgot-password allows three requests per address in fifteen minutes. The
+  fourth gets the same answer as the others and sends nothing, and the count is
+  taken for every address before any lookup, so the limit itself does not reveal
+  who is registered. Sign-in keeps its own limit (5 failures per email in 15
+  minutes).
 - Changing a password does not notify the account by email, because nothing is
   emailed in demo mode.
