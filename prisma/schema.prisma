@@ -261,6 +261,8 @@ model Invitation {
   tokenHash   String   @unique
   expiresAt   DateTime
   usedAt      DateTime?
+  /// Set when an owner or admin withdraws the invitation; the link stops working.
+  revokedAt   DateTime?
   invitedById String
   createdAt   DateTime @default(now())
 
