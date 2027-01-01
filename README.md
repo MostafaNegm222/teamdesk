@@ -299,8 +299,11 @@ Limits, stated plainly:
   the link it would have emailed (and `EMAIL_TRANSPORT=log` writes it to the
   server log instead). Anyone who can see the page can use the link, which is
   fine for a demo and not fine for real accounts.
-- There is no "revoke invitation" button and no "resend" button; an invitation
-  simply expires. An admin who needs to withdraw one has to wait it out.
+- An invitation can be withdrawn or sent again from the Team page. **Revoke**
+  kills the link immediately and the invitation shows as revoked; **Resend**
+  issues a fresh link for the same seat, restarts the seven days and stops the
+  old link working. Both are refused for an invitation that was already
+  accepted, and a revoked one has to be sent as a new invitation.
 - Forgot-password allows three requests per address in fifteen minutes. The
   fourth gets the same answer as the others and sends nothing, and the count is
   taken for every address before any lookup, so the limit itself does not reveal
