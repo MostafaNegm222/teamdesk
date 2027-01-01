@@ -32,6 +32,8 @@ export class AccountError extends Error {
     | 'UNKNOWN_TOKEN'
     | 'USED_TOKEN'
     | 'EXPIRED_TOKEN'
+    | 'REVOKED_TOKEN'
+    | 'ALREADY_SETTLED'
     | 'WRONG_ACCOUNT'
     | 'WEAK_PASSWORD'
     | 'NOT_ALLOWED';
@@ -117,6 +119,7 @@ export class AccountsService {
       role: row.role as Role,
       expiresAt: row.expiresAt,
     };
+    if (row.revokedAt) return { state: 'unknown' };
     if (row.usedAt) return { state: 'used', invitation: details };
     if (row.expiresAt.getTime() <= Date.now()) return { state: 'expired', invitation: details };
     return { state: 'valid', invitation: details };
@@ -125,7 +128,7 @@ export class AccountsService {
   /** Accept as the signed-in person. The invitation's email and the account's email must match. */
   async accept(token: string, userId: string): Promise<{ tenantId: string; role: Role }> {
     const row = await this.db.invitation.findUnique({ where: { tokenHash: hashToken(token) } });
-    if (!row) throw new AccountError('UNKNOWN_TOKEN', 'That invitation link is not valid.');
+    if (!row || row.revokedAt) throw new AccountError('UNKNOWN_TOKEN', 'That invitation link is not valid.');
     if (row.usedAt) throw new AccountError('USED_TOKEN', 'That invitation has already been used.');
     if (row.expiresAt.getTime() <= Date.now()) throw new AccountError('EXPIRED_TOKEN', 'That invitation has expired.');
 
@@ -151,7 +154,7 @@ export class AccountsService {
   /** Used by sign-up: a new account created from an invitation joins that workspace instead of making one. */
   async joinOnSignUp(token: string, userId: string, email: string): Promise<{ tenantId: string; role: Role } | null> {
     const row = await this.db.invitation.findUnique({ where: { tokenHash: hashToken(token) } });
-    if (!row || row.usedAt || row.expiresAt.getTime() <= Date.now()) return null;
+    if (!row || row.revokedAt || row.usedAt || row.expiresAt.getTime() <= Date.now()) return null;
     if (row.email.toLowerCase() !== email.toLowerCase()) return null;
 
     const claimed = await this.db.invitation.updateMany({
@@ -182,8 +185,56 @@ export class AccountsService {
       invitedBy: row.invitedBy.name,
       createdAt: row.createdAt,
       expiresAt: row.expiresAt,
-      status: row.usedAt ? 'accepted' : row.expiresAt.getTime() <= Date.now() ? 'expired' : 'pending',
+      status: row.revokedAt
+        ? 'revoked'
+        : row.usedAt
+          ? 'accepted'
+          : row.expiresAt.getTime() <= Date.now()
+            ? 'expired'
+            : 'pending',
     }));
+  }
+
+  /** An owner or admin withdraws a pending invitation; its link stops working at once. */
+  async revoke(tenantId: string, actorId: string, invitationId: string): Promise<void> {
+    await this.requireInviter(tenantId, actorId);
+    const row = await this.db.invitation.findFirst({ where: { id: invitationId, tenantId } });
+    if (!row) throw new AccountError('UNKNOWN_TOKEN', 'That invitation is not in this workspace.');
+    if (row.usedAt) throw new AccountError('ALREADY_SETTLED', 'That invitation has already been accepted.');
+    if (row.revokedAt) return;
+    await this.db.invitation.update({ where: { id: row.id }, data: { revokedAt: new Date() } });
+  }
+
+  /**
+   * Issues a fresh link for the same seat. The old link dies with it, and the
+   * seven days start again, so an expired invitation can be sent out again.
+   */
+  async resend(tenantId: string, actorId: string, invitationId: string, origin: string): Promise<InviteResult> {
+    await this.requireInviter(tenantId, actorId);
+    const row = await this.db.invitation.findFirst({ where: { id: invitationId, tenantId } });
+    if (!row) throw new AccountError('UNKNOWN_TOKEN', 'That invitation is not in this workspace.');
+    if (row.usedAt) throw new AccountError('ALREADY_SETTLED', 'That invitation has already been accepted.');
+    if (row.revokedAt) throw new AccountError('REVOKED_TOKEN', 'That invitation was revoked. Send a new one instead.');
+
+    const token = newToken();
+    const expiresAt = new Date(Date.now() + INVITE_DAYS * 24 * 60 * 60 * 1000);
+    await this.db.invitation.update({
+      where: { id: row.id },
+      data: { tokenHash: hashToken(token), expiresAt },
+    });
+    const link = `${origin}/invite?token=${encodeURIComponent(token)}`;
+    await emailTransport().sendConfirmation(row.email, link);
+    return { token, link, expiresAt };
+  }
+
+  /** The role check the two actions above share. */
+  private async requireInviter(tenantId: string, actorId: string): Promise<void> {
+    const actor = await this.db.membership.findUnique({
+      where: { tenantId_userId: { tenantId, userId: actorId } },
+    });
+    if (!actor || (actor.role !== 'OWNER' && actor.role !== 'ADMIN')) {
+      throw new AccountError('NOT_ALLOWED', 'Only an owner or an admin can manage invitations.');
+    }
   }
 
   /**

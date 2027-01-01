@@ -208,6 +208,79 @@ describe('accepting an invitation', () => {
   });
 });
 
+describe('revoking and resending', () => {
+  async function inviteTo(email: string) {
+    const invite = await service.invite({
+      tenantId: ids.acme,
+      invitedById: ids.owner,
+      email,
+      role: 'MEMBER',
+      origin: 'https://teamdesk.test',
+    });
+    const row = await db.invitation.findFirstOrThrow({ where: { tenantId: ids.acme, email }, orderBy: { createdAt: 'desc' } });
+    return { ...invite, id: row.id };
+  }
+
+  it('revokes a pending invitation, and the link stops working', async () => {
+    const invite = await inviteTo(addr('revoke'));
+    const id = invite.id;
+    await service.revoke(ids.acme, ids.owner, id);
+
+    await expect(service.accept(invite.token, ids.admin)).rejects.toThrow(/not valid/);
+    expect(await service.stateOf(invite.token)).toMatchObject({ state: 'unknown' });
+    const listed = (await service.pendingInvitations(ids.acme)).find((row) => row.id === id);
+    expect(listed?.status).toBe('revoked');
+  });
+
+  it('issues a new link on resend and kills the old one', async () => {
+    const invite = await inviteTo(addr('resend'));
+    const id = invite.id;
+    const resent = await service.resend(ids.acme, ids.owner, id, 'https://teamdesk.test');
+
+    expect(resent.token).not.toBe(invite.token);
+    expect(resent.link).toContain('/invite?token=');
+    expect((await service.stateOf(invite.token)).state).toBe('unknown');
+    expect((await service.stateOf(resent.token)).state).toBe('valid');
+    // The new link works.
+    expect(await service.stateOf(resent.token)).toMatchObject({ state: 'valid' });
+  });
+
+  it('refuses a resend on an accepted or revoked invitation', async () => {
+    const accepted = await inviteTo(addr('accepted'));
+    const acceptedId = accepted.id;
+    const user = await db.user.create({
+      data: { email: addr('accepted'), name: 'Accepted Person', passwordHash: await hashPassword('a-long-password') },
+    });
+    await service.accept(accepted.token, user.id);
+    await expect(service.resend(ids.acme, ids.owner, acceptedId, 'https://teamdesk.test')).rejects.toThrow(
+      /already been accepted/,
+    );
+
+    const revoked = await inviteTo(addr('revoked2'));
+    const revokedId = revoked.id;
+    await service.revoke(ids.acme, ids.owner, revokedId);
+    await expect(service.resend(ids.acme, ids.owner, revokedId, 'https://teamdesk.test')).rejects.toThrow(/was revoked/);
+  });
+
+  it('keeps members out and stays inside the workspace', async () => {
+    const invite = await inviteTo(addr('guard'));
+    const id = invite.id;
+    await expect(service.revoke(ids.acme, ids.member, id)).rejects.toThrow(/owner or an admin/);
+    await expect(service.resend(ids.acme, ids.member, id, 'https://teamdesk.test')).rejects.toThrow(/owner or an admin/);
+
+    const other = await service.invite({
+      tenantId: ids.globex,
+      invitedById: ids.outsider,
+      email: addr('elsewhere', 'globex.test'),
+      role: 'MEMBER',
+      origin: 'https://teamdesk.test',
+    });
+    const otherRow = await db.invitation.findFirstOrThrow({ where: { tenantId: ids.globex } });
+    await expect(service.revoke(ids.acme, ids.owner, otherRow.id)).rejects.toThrow(/not in this workspace/);
+    expect((await service.stateOf(other.token)).state).toBe('valid');
+  });
+});
+
 describe('password reset', () => {
   it('stops after three requests for the same address in fifteen minutes', async () => {
     const first = await service.requestPasswordReset('inv-member@acme.test', 'https://teamdesk.test');
