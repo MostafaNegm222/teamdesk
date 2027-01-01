@@ -237,6 +237,10 @@ model PayrollLine {
   taxableAnnual      Decimal @db.Decimal(12, 2) @default(0)
   incomeTaxAnnual    Decimal @db.Decimal(12, 2) @default(0)
   incomeTax          Decimal @db.Decimal(12, 2) @default(0)
+  /// The year so far, so the month can be read as a settlement against it.
+  monthsPaid         Int     @default(1)
+  ytdTaxableBefore   Decimal @db.Decimal(12, 2) @default(0)
+  withheldBefore     Decimal @db.Decimal(12, 2) @default(0)
   net                Decimal @db.Decimal(12, 2) @default(0)
   employerCost       Decimal @db.Decimal(12, 2) @default(0)
 
