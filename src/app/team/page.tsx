@@ -89,7 +89,7 @@ export default async function Team({
           <button type="submit">Send invitation</button>
         </form>
         <p className="muted small">
-          The link is good for seven days and works once. The person has to be signed in as the invited address to
+          The link is good for seven days and works once; Resend issues a new one and kills the old, Revoke withdraws it. The person has to be signed in as the invited address to
           accept it; if they have no account yet they can create one from the invitation and join this workspace
           instead of starting their own.
         </p>
@@ -108,6 +108,7 @@ export default async function Team({
                 <th>Status</th>
                 <th>Invited by</th>
                 <th>Good until</th>
+                <th>Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -118,6 +119,28 @@ export default async function Team({
                   <td data-label="Status">{invitation.status}</td>
                   <td data-label="Invited by">{invitation.invitedBy}</td>
                   <td data-label="Good until">{invitation.expiresAt.toISOString().slice(0, 10)}</td>
+                  <td data-label="Actions">
+                    {(invitation.status === 'pending' || invitation.status === 'expired') && (
+                      <div className="actions">
+                        <form action="/api/invitations/resend" method="post">
+                          <input type="hidden" name="tenantId" value={active.tenantId} />
+                          <input type="hidden" name="invitationId" value={invitation.id} />
+                          <button type="submit" className="ghost">
+                            Resend
+                          </button>
+                        </form>
+                        {invitation.status === 'pending' && (
+                          <form action="/api/invitations/revoke" method="post">
+                            <input type="hidden" name="tenantId" value={active.tenantId} />
+                            <input type="hidden" name="invitationId" value={invitation.id} />
+                            <button type="submit" className="danger">
+                              Revoke
+                            </button>
+                          </form>
+                        )}
+                      </div>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
