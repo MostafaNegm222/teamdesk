@@ -1,0 +1,4 @@
+-- AlterTable
+ALTER TABLE "PayrollLine" ADD COLUMN     "monthsPaid" INTEGER NOT NULL DEFAULT 1,
+ADD COLUMN     "withheldBefore" DECIMAL(12,2) NOT NULL DEFAULT 0,
+ADD COLUMN     "ytdTaxableBefore" DECIMAL(12,2) NOT NULL DEFAULT 0;
