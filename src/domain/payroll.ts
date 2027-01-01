@@ -129,6 +129,70 @@ export function employerInsurance(monthlyGross: number, set: SocialInsuranceSet)
   return cents(wage * set.employerRate);
 }
 
+export type CumulativeTaxInput = {
+  /** Taxable income earned earlier this year: paid gross less employee insurance. */
+  taxableBefore: number;
+  /** Salary tax withheld earlier this year. */
+  withheldBefore: number;
+  /** Months already paid this year, before the month being computed. */
+  monthsBefore: number;
+  /** This month's taxable income: paid gross less employee insurance. */
+  taxableThisMonth: number;
+  table: SalaryTaxTable;
+  mode?: TaxMode;
+  /** Used when mode is FLAT, as a rate such as 0.10. */
+  flatRate?: number;
+};
+
+export type CumulativeTaxResult = {
+  /** Months paid this year including this one. */
+  monthsPaid: number;
+  taxableToDate: number;
+  /** Annualised taxable base the table was applied to. */
+  annualisedTaxable: number;
+  annualTax: number;
+  taxToDate: number;
+  monthTax: number;
+};
+
+/**
+ * The law's cumulative method (ETA payroll guidance, general q.15 and technical
+ * qq.39-40, 93): add this month's taxable income to the year so far, annualise
+ * that total by 360 over the days worked (30 per full month), apply the whole
+ * row of the Article 8 table, scale the annual tax back to the days worked to
+ * get tax to date, and subtract what was already withheld.
+ *
+ * This is what makes a mid-year joiner, a leaver and a one-off bonus month come
+ * out right: the annualisation carries the months actually paid, and the month's
+ * tax is a settlement against the year, never a fresh guess.
+ */
+export function cumulativeMonthTax(input: CumulativeTaxInput): CumulativeTaxResult {
+  const mode = input.mode ?? 'STANDARD';
+  const monthsPaid = Math.max(1, Math.round(asNumber(input.monthsBefore)) + 1);
+  const taxableToDate = cents(Math.max(0, asNumber(input.taxableBefore)) + Math.max(0, asNumber(input.taxableThisMonth)));
+
+  if (mode === 'NONE') {
+    return { monthsPaid, taxableToDate, annualisedTaxable: 0, annualTax: 0, taxToDate: 0, monthTax: 0 };
+  }
+
+  const workDays = 30 * monthsPaid;
+  const annualisedIncome = roundDownTo(taxableToDate * (360 / workDays), input.table.roundingTo);
+  const annualisedTaxable =
+    mode === 'FLAT'
+      ? annualisedIncome
+      : roundDownTo(Math.max(0, annualisedIncome - input.table.personalExemption), input.table.roundingTo);
+
+  const annualTax =
+    mode === 'FLAT'
+      ? cents(annualisedTaxable * (input.flatRate ?? 0))
+      : annualIncomeTax(input.table, annualisedTaxable);
+
+  const taxToDate = cents((annualTax * workDays) / 360);
+  const monthTax = cents(Math.max(0, taxToDate - asNumber(input.withheldBefore)));
+
+  return { monthsPaid, taxableToDate, annualisedTaxable, annualTax, taxToDate, monthTax };
+}
+
 export type MonthlyTaxInput = {
   monthlyGross: number;
   /** The employee's share of social insurance for the month; it is deducted before tax. */
@@ -140,32 +204,20 @@ export type MonthlyTaxInput = {
 };
 
 /**
- * Monthly salary tax. The year is annualised (12 months of the same pay), the
- * employee insurance and the personal exemption come off, the rest is taxed
- * with the table, and the result is spread back over twelve months. The law's
- * cumulative method gives the same figure when pay is steady, which is the case
- * this MVP covers.
+ * One month on its own, with no earlier months: the first month of a year, and
+ * the shape every example in the tests starts from.
  */
 export function monthlyIncomeTax(input: MonthlyTaxInput): { taxable: number; annual: number; monthly: number } {
-  const mode = input.mode ?? 'STANDARD';
-  if (mode === 'NONE') return { taxable: 0, annual: 0, monthly: 0 };
-
-  const annualNet = asNumber(input.monthlyGross) * 12;
-  if (mode === 'FLAT') {
-    const taxable = roundDownTo(
-      Math.max(0, annualNet - asNumber(input.monthlyEmployeeInsurance) * 12),
-      input.table.roundingTo,
-    );
-    const annual = cents(taxable * (input.flatRate ?? 0));
-    return { taxable, annual, monthly: cents(annual / 12) };
-  }
-
-  const taxable = roundDownTo(
-    Math.max(0, annualNet - asNumber(input.monthlyEmployeeInsurance) * 12 - input.table.personalExemption),
-    input.table.roundingTo,
-  );
-  const annual = annualIncomeTax(input.table, taxable);
-  return { taxable, annual, monthly: cents(annual / 12) };
+  const result = cumulativeMonthTax({
+    taxableBefore: 0,
+    withheldBefore: 0,
+    monthsBefore: 0,
+    taxableThisMonth: asNumber(input.monthlyGross) - asNumber(input.monthlyEmployeeInsurance),
+    table: input.table,
+    mode: input.mode,
+    flatRate: input.flatRate,
+  });
+  return { taxable: result.annualisedTaxable, annual: result.annualTax, monthly: result.monthTax };
 }
 
 /** A day of unpaid leave is worth a thirtieth of the month, the same 30-day month the leave rules use. */
@@ -182,6 +234,8 @@ export type PayslipInput = {
   insurance: SocialInsuranceSet;
   mode?: TaxMode;
   flatRate?: number;
+  /** The year so far, so the month settles against it instead of standing alone. */
+  ytd?: { taxableBefore: number; withheldBefore: number; monthsBefore: number };
 };
 
 export type Payslip = {
@@ -196,6 +250,13 @@ export type Payslip = {
   incomeTax: number;
   net: number;
   employerCost: number;
+  /** Months paid this year including this one. */
+  monthsPaid: number;
+  /** Taxable income earned earlier this year, before this month. */
+  taxableBefore: number;
+  taxableToDate: number;
+  withheldBefore: number;
+  taxToDate: number;
 };
 
 /** One person's month: gross plus bonus, less unpaid leave, less insurance, less tax. */
@@ -207,9 +268,12 @@ export function payslip(input: PayslipInput): Payslip {
   const paidGross = cents(Math.max(0, gross - deduction + bonus));
   const employee = employeeInsurance(gross, input.insurance);
   const employer = employerInsurance(gross, input.insurance);
-  const tax = monthlyIncomeTax({
-    monthlyGross: paidGross,
-    monthlyEmployeeInsurance: employee,
+  const ytd = input.ytd ?? { taxableBefore: 0, withheldBefore: 0, monthsBefore: 0 };
+  const tax = cumulativeMonthTax({
+    taxableBefore: ytd.taxableBefore,
+    withheldBefore: ytd.withheldBefore,
+    monthsBefore: ytd.monthsBefore,
+    taxableThisMonth: paidGross - employee,
     table: input.table,
     mode: input.mode,
     flatRate: input.flatRate,
@@ -222,11 +286,16 @@ export function payslip(input: PayslipInput): Payslip {
     unpaidDeduction: deduction,
     employeeInsurance: employee,
     employerInsurance: employer,
-    taxableAnnual: tax.taxable,
-    incomeTaxAnnual: tax.annual,
-    incomeTax: tax.monthly,
-    net: cents(paidGross - employee - tax.monthly),
+    taxableAnnual: tax.annualisedTaxable,
+    incomeTaxAnnual: tax.annualTax,
+    incomeTax: tax.monthTax,
+    net: cents(paidGross - employee - tax.monthTax),
     employerCost: cents(gross + bonus + employer),
+    monthsPaid: tax.monthsPaid,
+    taxableBefore: cents(asNumber(ytd.taxableBefore)),
+    taxableToDate: tax.taxableToDate,
+    withheldBefore: cents(asNumber(ytd.withheldBefore)),
+    taxToDate: tax.taxToDate,
   };
 }
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   annualIncomeTax,
+  cumulativeMonthTax,
   columnFor,
   employeeInsurance,
   employerInsurance,
@@ -190,5 +191,102 @@ describe('dated rate sets', () => {
     ];
     expect(pickEffective(sets, '2026-12-01')?.label).toBe(EGYPT_SALARY_TAX[0].label);
     expect(pickEffective(sets, '2027-01-01')?.label).toBe('Egypt salary tax 2027');
+  });
+});
+
+/** Runs a year of months through the cumulative method, the way the payroll service does. */
+function runYear(options: { months: number; gross: number; bonusInMonth?: number; bonus?: number; mode?: 'STANDARD' | 'NONE' | 'FLAT'; flatRate?: number }) {
+  let taxableBefore = 0;
+  let withheldBefore = 0;
+  const taxes: number[] = [];
+  for (let month = 1; month <= options.months; month += 1) {
+    const slip = payslip({
+      monthlyGross: options.gross,
+      bonus: options.bonusInMonth === month ? options.bonus ?? 0 : 0,
+      table,
+      insurance,
+      mode: options.mode,
+      flatRate: options.flatRate,
+      ytd: { taxableBefore, withheldBefore, monthsBefore: month - 1 },
+    });
+    taxes.push(slip.incomeTax);
+    taxableBefore = slip.taxableToDate;
+    withheldBefore = cents(withheldBefore + slip.incomeTax);
+  }
+  return { taxes, total: cents(taxes.reduce((sum, value) => sum + value, 0)), taxableBefore, withheldBefore };
+}
+
+const cents = (value: number) => Math.round(value * 100) / 100;
+
+describe('the cumulative method', () => {
+  it('withholds the annual liability across a steady year, month by month', () => {
+    const year = runYear({ months: 12, gross: 20_000 });
+    expect(year.taxes.every((tax) => tax === 2_445)).toBe(true);
+    expect(year.total).toBe(29_340);
+    // The last month leaves nothing owed and nothing over-withheld.
+    expect(year.withheldBefore).toBe(29_340);
+  });
+
+  it('settles a mid-year joiner against the months actually paid', () => {
+    // Starts in April and works nine months: the annualisation uses 12/9, so the
+    // month is the same 2,445 and the year withholds 9/12 of the annual tax.
+    const joiner = runYear({ months: 9, gross: 20_000 });
+    expect(joiner.taxes.every((tax) => tax === 2_445)).toBe(true);
+    expect(joiner.total).toBe(22_005);
+    expect(joiner.taxableBefore).toBe(163_467);
+  });
+
+  it('stops at what the year owes when someone leaves mid-year', () => {
+    const leaver = runYear({ months: 6, gross: 20_000 });
+    expect(leaver.total).toBe(14_670);
+    expect(leaver.withheldBefore).toBe(14_670);
+  });
+
+  it('takes the extra tax in the bonus month and gives it back over the months after', () => {
+    const steady = runYear({ months: 12, gross: 20_000 });
+    const withBonus = runYear({ months: 12, gross: 20_000, bonusInMonth: 7, bonus: 5_000 });
+
+    // The bonus month carries more than a normal month...
+    expect(withBonus.taxes[6]).toBeGreaterThan(2_445);
+    // ...and the months after it settle lower, so the year lands exactly on the
+    // liability for the income actually earned.
+    expect(withBonus.taxes[7]).toBeLessThan(2_445);
+    const annualIncome = 12 * 20_000 + 5_000;
+    const expected = annualIncomeTax(table, annualIncome - 22_044 - table.personalExemption);
+    expect(withBonus.total).toBe(expected);
+    expect(withBonus.total).toBeGreaterThan(steady.total);
+  });
+
+  it('leaves the first month of a year identical to the single-month figure', () => {
+    const single = monthlyIncomeTax({ monthlyGross: 20_000, monthlyEmployeeInsurance: 1_837, table });
+    const cumulative = cumulativeMonthTax({
+      taxableBefore: 0,
+      withheldBefore: 0,
+      monthsBefore: 0,
+      taxableThisMonth: 20_000 - 1_837,
+      table,
+    });
+    expect(cumulative.monthTax).toBe(single.monthly);
+    expect(cumulative.annualTax).toBe(single.annual);
+  });
+
+  it('never asks for a negative month when earlier months over-withheld', () => {
+    const result = cumulativeMonthTax({
+      taxableBefore: 100_000,
+      withheldBefore: 50_000,
+      monthsBefore: 5,
+      taxableThisMonth: 18_163,
+      table,
+    });
+    expect(result.monthTax).toBe(0);
+  });
+
+  it('keeps the workspace overrides working on the year so far', () => {
+    const off = runYear({ months: 12, gross: 20_000, mode: 'NONE' });
+    expect(off.total).toBe(0);
+    const flat = runYear({ months: 12, gross: 20_000, mode: 'FLAT', flatRate: 0.1 });
+    // 217,950 a year at 10% is 21,795, spread over twelve months.
+    expect(flat.total).toBe(21_795);
+    expect(flat.taxes.every((tax) => tax === 1_816.25)).toBe(true);
   });
 });
