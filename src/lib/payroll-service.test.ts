@@ -111,6 +111,65 @@ describe('salaries', () => {
   });
 });
 
+describe('the year so far', () => {
+  it('settles each month against the months already paid', async () => {
+    await service.setSalary(ids.acme, ids.owner, { monthlyGross: 20_000, effectiveFrom: '2026-01-01' });
+
+    const january = await service.run(ids.acme, '2026-01', ids.owner);
+    expect(Number(january.lines[0].incomeTax)).toBe(2_445);
+    expect(january.lines[0].monthsPaid).toBe(1);
+    expect(Number(january.lines[0].ytdTaxableBefore)).toBe(0);
+
+    const february = await service.run(ids.acme, '2026-02', ids.owner);
+    expect(Number(february.lines[0].incomeTax)).toBe(2_445);
+    expect(february.lines[0].monthsPaid).toBe(2);
+    expect(Number(february.lines[0].ytdTaxableBefore)).toBe(18_163);
+    expect(Number(february.lines[0].withheldBefore)).toBe(2_445);
+  });
+
+  it('takes the bonus month higher and the next month lower, and lands the year on the liability', async () => {
+    await service.setSalary(ids.acme, ids.owner, { monthlyGross: 20_000, effectiveFrom: '2026-01-01' });
+    for (const month of ['2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06']) {
+      await service.run(ids.acme, month, ids.owner);
+    }
+    const bonusMonth = await service.run(ids.acme, '2026-07', ids.owner, { [ids.owner]: { bonus: 5_000 } });
+    const after = await service.run(ids.acme, '2026-08', ids.owner);
+
+    const bonusTax = Number(bonusMonth.lines[0].incomeTax);
+    const afterTax = Number(after.lines[0].incomeTax);
+    expect(bonusTax).toBeGreaterThan(2_445);
+    expect(afterTax).toBeLessThan(2_445);
+
+    // Twelve months of 20,000 plus the 5,000 bonus: the year withholds exactly
+    // the liability on that income, no more and no less.
+    for (const month of ['2026-09', '2026-10', '2026-11', '2026-12']) {
+      await service.run(ids.acme, month, ids.owner);
+    }
+    const lines = await db.payrollLine.findMany({ where: { run: { tenantId: ids.acme } } });
+    expect(lines).toHaveLength(12);
+    const withheld = lines.reduce((sum, line) => sum + Number(line.incomeTax), 0);
+    expect(withheld).toBeCloseTo(30_413.75, 2);
+  });
+
+  it('starts again at zero in a new calendar year', async () => {
+    await service.setSalary(ids.acme, ids.owner, { monthlyGross: 20_000, effectiveFrom: '2026-01-01' });
+    await service.run(ids.acme, '2026-12', ids.owner);
+    const january = await service.run(ids.acme, '2027-01', ids.owner);
+    expect(january.lines[0].monthsPaid).toBe(1);
+    expect(Number(january.lines[0].ytdTaxableBefore)).toBe(0);
+    expect(Number(january.lines[0].incomeTax)).toBe(2_445);
+  });
+
+  it('keeps another workspace out of the year to date', async () => {
+    await service.setSalary(ids.acme, ids.owner, { monthlyGross: 20_000, effectiveFrom: '2026-01-01' });
+    await service.setSalary(ids.globex, ids.other, { monthlyGross: 20_000, effectiveFrom: '2026-01-01' });
+    await service.run(ids.acme, '2026-01', ids.owner);
+    const globex = await service.run(ids.globex, '2026-02', ids.other);
+    expect(globex.lines[0].monthsPaid).toBe(1);
+    expect(Number(globex.lines[0].ytdTaxableBefore)).toBe(0);
+  });
+});
+
 describe('a month of payroll', () => {
   it('computes the example figures for 20,000 a month', async () => {
     await service.setSalary(ids.acme, ids.owner, { monthlyGross: 20_000, effectiveFrom: '2026-01-01' });

@@ -2,8 +2,8 @@ import type { PrismaClient } from '@prisma/client';
 import {
   PayrollError,
   payslip,
-  pickEffective,
   type Payslip,
+  pickEffective,
   type SalaryTaxTable,
   type SocialInsuranceSet,
   type TaxColumn,
@@ -76,6 +76,9 @@ export type RateSets = {
   taxRateSetId: string;
   insuranceRateSetId: string;
 };
+
+/** What a person was paid earlier in the same calendar year. */
+export type YearToDate = { taxableBefore: number; withheldBefore: number; monthsBefore: number };
 
 export type LinePreview = {
   userId: string;
@@ -198,6 +201,7 @@ export class PayrollService {
       const salary = await this.salaryFor(tenantId, membership.userId, `${month}-01`);
       if (!salary) continue;
       const override = overrides[membership.userId] ?? {};
+      const ytd = await this.yearToDate(tenantId, membership.userId, month);
       const slip = payslip({
         monthlyGross: num(salary.monthlyGross),
         bonus: override.bonus ?? 0,
@@ -206,6 +210,7 @@ export class PayrollService {
         insurance: rates.insurance,
         mode: settings.taxMode,
         flatRate: settings.flatRate,
+        ytd,
       });
       lines.push({
         userId: membership.userId,
@@ -218,6 +223,30 @@ export class PayrollService {
       });
     }
     return { lines, rates, settings };
+  }
+
+  /**
+   * The year so far for one person: every earlier month of the same calendar
+   * year, in this workspace. Taxable income is the paid gross less the employee
+   * insurance, which is how the law's cumulative method builds its base.
+   */
+  async yearToDate(tenantId: string, userId: string, month: string): Promise<YearToDate> {
+    const year = month.slice(0, 4);
+    const lines = await this.db.payrollLine.findMany({
+      where: { userId, run: { tenantId, month: { gte: `${year}-01`, lt: month } } },
+      select: { gross: true, bonus: true, unpaidDeduction: true, employeeInsurance: true, incomeTax: true },
+    });
+    const taxableBefore = lines.reduce(
+      (total, line) =>
+        total + num(line.gross) + num(line.bonus) - num(line.unpaidDeduction) - num(line.employeeInsurance),
+      0,
+    );
+    const withheldBefore = lines.reduce((total, line) => total + num(line.incomeTax), 0);
+    return {
+      taxableBefore: Math.round(taxableBefore * 100) / 100,
+      withheldBefore: Math.round(withheldBefore * 100) / 100,
+      monthsBefore: lines.length,
+    };
   }
 
   /** Store the month. Re-running a draft replaces its lines; a final run is left alone. */
@@ -253,6 +282,9 @@ export class PayrollService {
       incomeTax: line.slip.incomeTax,
       net: line.slip.net,
       employerCost: line.slip.employerCost,
+      monthsPaid: line.slip.monthsPaid,
+      ytdTaxableBefore: line.slip.taxableBefore,
+      withheldBefore: line.slip.withheldBefore,
     }));
 
     if (existing) {
