@@ -11,7 +11,22 @@ const money = (value: number | string | { toString(): string }, currency: string
 
 const thisMonth = () => monthKey(new Date());
 
-function Breakdown({ slip, currency }: { slip: Payslip; currency: string }) {
+type BreakdownSlip = Pick<
+  Payslip,
+  | 'gross'
+  | 'bonus'
+  | 'unpaidDays'
+  | 'unpaidDeduction'
+  | 'employeeInsurance'
+  | 'employerInsurance'
+  | 'taxableAnnual'
+  | 'incomeTaxAnnual'
+  | 'incomeTax'
+  | 'net'
+  | 'employerCost'
+> & { monthsPaid?: number; taxableToDate?: number; withheldBefore?: number };
+
+function Breakdown({ slip, currency }: { slip: BreakdownSlip; currency: string }) {
   return (
     <dl className="breakdown">
       <div>
@@ -34,6 +49,18 @@ function Breakdown({ slip, currency }: { slip: Payslip; currency: string }) {
         <dt>Social insurance (employee)</dt>
         <dd>− {money(slip.employeeInsurance, currency)}</dd>
       </div>
+      {slip.monthsPaid && slip.monthsPaid > 1 && (
+        <div>
+          <dt>Year to date (month {slip.monthsPaid})</dt>
+          <dd>{money(slip.taxableToDate ?? 0, currency)}</dd>
+        </div>
+      )}
+      {slip.withheldBefore !== undefined && slip.withheldBefore > 0 && (
+        <div>
+          <dt>Tax withheld earlier this year</dt>
+          <dd>{money(slip.withheldBefore, currency)}</dd>
+        </div>
+      )}
       <div>
         <dt>Taxable income, annualised</dt>
         <dd>{money(slip.taxableAnnual, currency)}</dd>
@@ -223,6 +250,9 @@ export default async function Payroll({
                         incomeTax: Number(line.incomeTax),
                         net: Number(line.net),
                         employerCost: Number(line.employerCost),
+                        monthsPaid: line.monthsPaid,
+                        taxableToDate: Number(line.ytdTaxableBefore) + Number(line.gross) + Number(line.bonus) - Number(line.unpaidDeduction) - Number(line.employeeInsurance),
+                        withheldBefore: Number(line.withheldBefore),
                       }}
                     />
                   </li>
@@ -260,6 +290,9 @@ export default async function Payroll({
                       incomeTax: Number(line.incomeTax),
                       net: Number(line.net),
                       employerCost: Number(line.employerCost),
+                      monthsPaid: line.monthsPaid,
+                      taxableToDate: Number(line.ytdTaxableBefore) + Number(line.gross) + Number(line.bonus) - Number(line.unpaidDeduction) - Number(line.employeeInsurance),
+                      withheldBefore: Number(line.withheldBefore),
                     }}
                   />
                 </li>
