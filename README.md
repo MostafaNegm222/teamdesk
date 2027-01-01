@@ -204,8 +204,16 @@ What it computes:
   six columns chosen by the annual net taxable income, with the lowest band
   dropped as the column rises, the EGP 20,000 personal exemption (Article 13)
   and social insurance taken off first, and the annual net taxable income
-  rounded down to the nearest EGP 10. The month is annualised (twelve months of
-  the same pay) and the annual tax is spread back over twelve.
+  rounded down to the nearest EGP 10.
+- **The cumulative method.** A month is not annualised on its own. Its taxable
+  income (paid gross less employee insurance) is added to the year so far, that
+  total is annualised by 360 over the 30-day months actually paid, the whole row
+  of the table is applied to it, the annual tax is scaled back to the months
+  paid to give tax to date, and what was already withheld this year is
+  subtracted. So a mid-year joiner pays on the months they work, a leaver stops
+  at what the year owes, and a one-off bonus month is taken in that month and
+  settled back over the months after it — the twelve months of a year always add
+  up to the liability on the income actually earned.
 
 Every rate set carries an `effectiveFrom` date, in the database, so a January
 change is a new row rather than a code edit. A workspace can also switch salary
@@ -216,10 +224,14 @@ Limits, stated plainly:
 - These are estimates, not tax advice, and not a payslip a tax authority would
   accept. Statutory rates, exemptions and treatment codes should be reviewed by
   an accountant before a company runs real payroll on them.
-- The law's cumulative method recomputes tax each run against year-to-date pay.
-  Here a month is annualised on its own, which gives the same answer while pay
-  is steady; a mid-year joiner, a leaver or a one-off bonus run can differ from
-  the cumulative figure.
+- The year so far is counted in whole months: a joiner or leaver part-way
+  through a month is treated as a full 30-day month for that month, and the day
+  count the law uses for a shorter period is not entered.
+- If a month's settlement works out negative (earlier months over-withheld), the
+  month is held at zero rather than refunded; the credit is not carried forward.
+- Year to date comes from payroll runs in this workspace only. Income from a
+  previous employer, or a month that was never run here, has to be entered as a
+  bonus to be taxed.
 - Nothing is paid out and nothing is filed: no bank transfer, no Form 4, no
   monthly return, no end-of-service or special treatment codes.
 - Social insurance is calculated on the monthly gross as the insurable wage. If
