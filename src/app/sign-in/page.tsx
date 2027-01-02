@@ -16,7 +16,14 @@ export default async function SignIn({
   return (
     <main className="page page--narrow">
       <h1>Sign in</h1>
-      <p className="muted">Time off for your team, one workspace at a time.</p>
+      <p className="muted">
+        Time off and payroll for one company, in one workspace: leave requests and balances, salaries worked out under
+        Egyptian income tax law, and printable reports.
+      </p>
+      <p className="muted small">
+        Owners and admins approve requests, run payroll and invite people; members see only their own. One workspace per
+        company, with its own people, salaries and tax settings.
+      </p>
 
       {params.error && (
         <p className="banner banner--error" role="alert">
