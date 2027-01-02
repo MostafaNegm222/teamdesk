@@ -3,7 +3,7 @@ import './globals.css';
 
 export const metadata = {
   title: 'TeamDesk',
-  description: 'Time off across workspaces: requests, approvals, balances.',
+  description: 'Time off and payroll for one company: requests, balances, Egyptian salary tax, printable reports.',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
@@ -14,7 +14,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <a href="/" className="brand">
             TeamDesk
           </a>
-          <span className="tagline">Time off, one workspace at a time</span>
+          <span className="tagline">Time off and payroll, one workspace per company</span>
         </header>
         {children}
         <footer className="footer">
